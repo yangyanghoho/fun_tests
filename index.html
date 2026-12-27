@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="趣味能力测试：反应速度、音高辨别极限、绝对音感、数字记忆、方块序列记忆，带等级、历史记录和二维码分享。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="测一测">
+  <meta name="theme-color" content="#0b0b14">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <!-- 防白闪：外部 CSS 到达前只显示底色 -->
+  <style>
+    html { background: #0b0b14; }
+    html[data-theme="light"] { background: #f6f5fb; }
+    body { opacity: 0; }
+  </style>
+  <link rel="stylesheet" href="css/style.css">
+  <title>测一测 · 趣味能力测试</title>
+  <script>
+    // 尽早设置主题，避免闪烁
+    (function () {
+      var t;
+      try { t = localStorage.getItem('ceyice-theme'); } catch (e) {}
+      if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+    })();
+
+    // iOS 主屏幕 + black-translucent：100vh/100dvh 偏矮导致底部留白，用屏幕真实高度修正
+    (function () {
+      var isIOS = /iPhone|iPod/.test(navigator.userAgent);
+      var standalone = navigator.standalone === true ||
+        (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+      if (!isIOS || !standalone) return;
+      var root = document.documentElement;
+      function fit() {
+        var landscape = Math.abs(window.orientation || 0) === 90 || innerWidth > innerHeight;
+        var full = landscape ? Math.min(screen.width, screen.height)
+                             : Math.max(screen.width, screen.height);
+        root.style.setProperty('--app-h', Math.max(full, innerHeight) + 'px');
+      }
+      fit();
+      addEventListener('resize', fit);
+      addEventListener('orientationchange', function () { setTimeout(fit, 300); });
+    })();
+  </script>
+</head>
+<body>
+  <div class="decor" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="sb-scrim" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="测一测 首页">
+      <img src="icons/icon.svg" alt="" width="30" height="30">
+      <span>测一测</span>
+    </a>
+    <button class="icon-btn" id="syncBtn" hidden aria-label="立即同步">
+      <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14.3 4.9M4 12A8 8 0 0 1 18.3 7.1"/><path d="M18.5 3v4.3h-4.3M5.5 21v-4.3h4.3"/></svg>
+    </button>
+    <button class="icon-btn" id="themeBtn" aria-label="切换浅色 / 深色">
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+    </button>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <nav class="tabbar" aria-label="主导航">
+    <a href="#/" data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg><span>测试</span></a>
+    <a href="#/history" data-tab="history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></svg><span>记录</span></a>
+    <a href="#/settings" data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>设置</span></a>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/sync.js"></script>
+  <script src="js/docsync.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/qr.js"></script>
+  <script src="js/tests/core.js"></script>
+  <script src="js/tests/reaction.js"></script>
+  <script src="js/tests/pitch.js"></script>
+  <script src="js/tests/abspitch.js"></script>
+  <script src="js/tests/digits.js"></script>
+  <script src="js/tests/sequence.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
