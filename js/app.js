@@ -1,5 +1,5 @@
 // 测一测：路由、页面、分享、设置
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.2.0";
 const $ = (s, el = document) => el.querySelector(s);
 const main = $("#app");
 const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -83,9 +83,13 @@ addEventListener("hashchange", onRoute);
 /* ============ 首页 ============ */
 function testCard(t) {
   const recs = recordsOf(t.id), b = bestOf(t, recs);
-  const foot = b
-    ? `<span class="muted small">最好 <b>${h(t.fmt(b.v))}</b> · ${recs.length} 次</span>${badge(gradeOf(t, b.v), "sm")}`
-    : `<span class="muted small">还没测过 · ${h(t.time)}</span><span class="go-chip">开始</span>`;
+  const foot = t.profile
+    ? (b
+      ? `<span class="muted small">上次 <b>${h(t.fmt(b.v))}</b> · 共 ${recs.length} 次</span><span class="go-chip">再测</span>`
+      : `<span class="muted small">还没测过 · ${h(t.time)}</span><span class="go-chip">开始</span>`)
+    : (b
+      ? `<span class="muted small">最好 <b>${h(t.fmt(b.v))}</b> · ${recs.length} 次</span>${badge(gradeOf(t, b.v), "sm")}`
+      : `<span class="muted small">还没测过 · ${h(t.time)}</span><span class="go-chip">开始</span>`);
   return `<a class="card test-card cat-${t.cat}" href="#/t/${t.id}">
     <span class="tc-icon">${t.icon}</span>
     <span class="tc-body"><b>${h(t.name)}</b><span>${h(t.desc)}</span></span>
@@ -97,7 +101,7 @@ function viewHome() {
   const done = TESTS.filter((t) => recordsOf(t.id).length).length;
   main.innerHTML = `
     <section class="hero">
-      <h1>测测你的<span class="grad">反应、听觉和记忆</span></h1>
+      <h1>测测你的<span class="grad">反应、听觉、记忆、时间感和性格</span></h1>
       <p class="muted">每项测试都会给出等级，成绩保存在本机，可以生成二维码发给朋友比一比。</p>
       <div class="hero-stats">
         <div><b>${total}</b><span>次测试</span></div>
@@ -127,14 +131,14 @@ function viewTest(id) {
       <button class="btn primary big wide" id="startBtn" ${noAudio ? "disabled" : ""}>${ICON.play}开始测试</button>
       ${t.audio ? `<button class="btn ghost sm" id="testSound">试听音量</button>` : ""}
     </section>
-    <h2 class="sec-title">等级标准</h2>
-    ${ladderHTML(t, b ? b.v : null)}`;
+    ${t.profile ? profileIntroHTML(t, b) : `<h2 class="sec-title">等级标准</h2>${ladderHTML(t, b ? b.v : null)}`}`;
   $("#testSound")?.addEventListener("click", () => { Sound.unlock(); Sound.tone(440, 0.5); });
   $("#startBtn").addEventListener("click", () => startTest(t));
 }
 function startTest(t) {
   Sound.unlock();
   document.body.classList.add("testing");
+  main.scrollTop = 0;
   main.innerHTML = `
     <div class="run-head"><b>${h(t.name)}</b><button class="btn ghost sm" id="quitBtn">${ICON.close}退出</button></div>
     <div class="stage" id="stage"></div>`;
@@ -155,6 +159,18 @@ function startTest(t) {
 }
 
 /* ============ 结果 ============ */
+// 档案型测试的介绍区：说明四个维度怎么读，没有等级表
+function profileIntroHTML(t, b) {
+  const last = b ? `<p class="res-note">上次结果：<b>${h(t.fmt(b.v))}</b>${b.x && b.x.trust ? ` · 可信度 ${b.x.trust}%` : ""}</p>` : "";
+  if (t.id !== "personality") return last;
+  return `<h2 class="sec-title">四个维度</h2>
+    <div class="panel pt-dims-intro">
+      ${PT_DIMS.map((d) => `<div class="set-row"><div class="lbl"><b>${d.name}</b><span>${h(d.aDesc)} ↔ ${h(d.bDesc)}</span></div>
+        <span class="pt-pair">${d.a} / ${d.b}</span></div>`).join("")}
+      <p class="muted small" style="margin:10px 0 0">结果会给每个维度一个百分比，靠近 50% 说明这一维你比较居中。四个字母只是把连续的位置切成四段，方便说而已。</p>
+    </div>
+    ${last}`;
+}
 function ladderHTML(t, v) {
   const cur = v == null ? null : gradeOf(t, v);
   return `<div class="ladder">${t.grades.map((g, i) => `
@@ -177,24 +193,34 @@ function viewRecord(id) {
   if (!t) { main.innerHTML = `<div class="empty"><p>这条记录不存在，可能已经删除。</p><a class="btn" href="#/history">去看记录</a></div>`; return; }
   const recs = recordsOf(t.id), b = bestOf(t, recs);
   let note = "";
-  if (fresh && fresh.id === rec._id) {
+  if (t.profile) {
+    if (fresh && fresh.id === rec._id && recs.length > 1) note = `<p class="res-note">这是第 ${recs.length} 次记录，往下可以看这次和上次的对比</p>`;
+  } else if (fresh && fresh.id === rec._id) {
     if (!fresh.prevBest) note = `<p class="res-note">第一次测试，已记为你的最好成绩</p>`;
     else if (cmpScore(t, rec.v, fresh.prevBest.v) > 0) note = `<p class="res-note new">${ICON.trophy}新纪录！之前最好 ${h(t.fmt(fresh.prevBest.v))}</p>`;
     else note = `<p class="res-note">你的最好成绩是 ${h(t.fmt(fresh.prevBest.v))}</p>`;
   } else if (b && b !== rec) note = `<p class="res-note">你的最好成绩是 ${h(t.fmt(b.v))}</p>`;
   else if (b === rec && recs.length > 1) note = `<p class="res-note new">${ICON.trophy}这是你的最好成绩</p>`;
+
+  function resultBody() {
+    if (!t.profile) return resultHTML(t, rec.v, { date: rec.d, note });
+    const g = gradeOf(t, rec.v); // 档案型没有等级，gradeOf 返回 undefined，只用于兜底 class
+    return `<section class="result pt cat-${t.cat} ${g ? "g-" + g.g : ""}">
+        ${note}
+        ${t.result ? t.result(rec.v, rec.x) : `<div class="res-value">${h(t.fmt(rec.v))}</div>`}
+      </section>`;
+  }
   const detail = t.detail ? t.detail(rec.x) : "";
   main.innerHTML = `
     <div class="page-head"><a class="icon-btn" href="#/history/${t.id}" aria-label="返回">${ICON.back}</a><h1>测试结果</h1>
       <button class="icon-btn danger" id="delBtn" aria-label="删除这条记录" title="删除">${ICON.trash}</button></div>
-    ${resultHTML(t, rec.v, { date: rec.d, note })}
+    ${resultBody()}
     <div class="actions">
       <a class="btn primary" href="#/t/${t.id}">${ICON.again}再测一次</a>
       <button class="btn" id="shareBtn">${ICON.share}二维码分享</button>
     </div>
-    ${detail ? `<h2 class="sec-title">本次细节</h2><section class="panel">${detail}</section>` : ""}
-    <h2 class="sec-title">等级标准</h2>
-    ${ladderHTML(t, rec.v)}`;
+    ${detail ? `<h2 class="sec-title">${t.profile ? "关于这个结果" : "本次细节"}</h2><section class="panel">${detail}</section>` : ""}
+    ${t.profile ? "" : `<h2 class="sec-title">等级标准</h2>${ladderHTML(t, rec.v)}`}`;
   $("#shareBtn").addEventListener("click", () => openShare(t, rec));
   $("#delBtn").addEventListener("click", () => {
     if (!confirm(`删除这条「${t.name}」记录？${Sync.account() ? "已开启同步，其他设备上也会删除。" : ""}`)) return;
@@ -246,7 +272,7 @@ const GRADE_COLORS = { S: ["#fbbf24", "#f97316"], A: ["#a78bfa", "#ec4899"], B: 
 function shareCard(t, rec, url) {
   const W = 720, H = 1120, c = document.createElement("canvas");
   c.width = W; c.height = H;
-  const x = c.getContext("2d"), g = gradeOf(t, rec.v);
+  const x = c.getContext("2d"), g = t.profile ? null : gradeOf(t, rec.v);
   const F = `"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif`;
   const bg = x.createLinearGradient(0, 0, W, H);
   bg.addColorStop(0, "#312e81"); bg.addColorStop(0.55, "#6d28d9"); bg.addColorStop(1, "#db2777");
@@ -264,20 +290,36 @@ function shareCard(t, rec, url) {
   x.fillStyle = "#fff"; x.font = `700 44px ${F}`;
   x.fillText(name ? `${name} 的${t.name}` : t.name, W / 2, 150);
 
-  // 等级圆
-  const [c1, c2] = GRADE_COLORS[g.g] || GRADE_COLORS.D;
-  const gg = x.createLinearGradient(W / 2 - 80, 190, W / 2 + 80, 350);
-  gg.addColorStop(0, c1); gg.addColorStop(1, c2);
-  x.beginPath(); x.arc(W / 2, 270, 80, 0, Math.PI * 2); x.fillStyle = gg; x.fill();
-  x.lineWidth = 6; x.strokeStyle = "rgba(255,255,255,.85)"; x.stroke();
-  x.fillStyle = "#fff"; x.font = `800 96px ${F}`; x.textBaseline = "middle";
-  x.fillText(g.g, W / 2, 276);
-  x.textBaseline = "alphabetic";
+  if (g) {
+    // 等级圆
+    const [c1, c2] = GRADE_COLORS[g.g] || GRADE_COLORS.D;
+    const gg = x.createLinearGradient(W / 2 - 80, 190, W / 2 + 80, 350);
+    gg.addColorStop(0, c1); gg.addColorStop(1, c2);
+    x.beginPath(); x.arc(W / 2, 270, 80, 0, Math.PI * 2); x.fillStyle = gg; x.fill();
+    x.lineWidth = 6; x.strokeStyle = "rgba(255,255,255,.85)"; x.stroke();
+    x.fillStyle = "#fff"; x.font = `800 96px ${F}`; x.textBaseline = "middle";
+    x.fillText(g.g, W / 2, 276);
+    x.textBaseline = "alphabetic";
 
-  x.font = `800 72px ${F}`; x.fillText(t.fmt(rec.v), W / 2, 438);
-  x.font = `700 36px ${F}`; x.fillStyle = "rgba(255,255,255,.95)"; x.fillText(g.title, W / 2, 494);
-  x.font = `400 26px ${F}`; x.fillStyle = "rgba(255,255,255,.8)";
-  wrapText(x, g.desc, W - 160).slice(0, 2).forEach((l, i) => x.fillText(l, W / 2, 546 + i * 38));
+    x.font = `800 72px ${F}`; x.fillText(t.fmt(rec.v), W / 2, 438);
+    x.font = `700 36px ${F}`; x.fillStyle = "rgba(255,255,255,.95)"; x.fillText(g.title, W / 2, 494);
+    x.font = `400 26px ${F}`; x.fillStyle = "rgba(255,255,255,.8)";
+    wrapText(x, g.desc, W - 160).slice(0, 2).forEach((l, i) => x.fillText(l, W / 2, 546 + i * 38));
+  } else {
+    // 档案型（性格）：四个字母当主角，再给出四维百分比
+    const code = t.fmt(rec.v).replace(/\s*型$/, "");
+    const info = (typeof PT_TYPES !== "undefined" && PT_TYPES[code]) || null;
+    x.fillStyle = "#fff"; x.font = `800 128px ${F}`; x.textBaseline = "middle";
+    x.fillText(code, W / 2, 262);
+    x.textBaseline = "alphabetic";
+    x.font = `800 64px ${F}`; x.fillText(info ? info.name : code, W / 2, 424);
+    x.font = `400 26px ${F}`; x.fillStyle = "rgba(255,255,255,.82)";
+    if (info && info.tag) wrapText(x, info.tag, W - 180).slice(0, 2).forEach((l, i) => x.fillText(l, W / 2, 478 + i * 36));
+    if (rec.x && Array.isArray(rec.x.d) && rec.x.d.length === 4) {
+      x.font = `500 24px ${F}`; x.fillStyle = "rgba(255,255,255,.7)";
+      x.fillText(rec.x.d.map((p, i) => `${PT_DIMS[i].a}${p}% / ${PT_DIMS[i].b}${100 - p}%`).join("   "), W / 2, 560);
+    }
+  }
 
   // 二维码
   const Q = 340, qx = (W - Q) / 2, qy = 650;
@@ -339,6 +381,18 @@ function openShare(t, rec) {
 function viewShared(s) {
   const p = readShare(s);
   if (!p) { main.innerHTML = `<div class="empty"><p>这个分享链接无法识别，可能复制得不完整。</p><a class="btn" href="#/">回首页</a></div>`; return; }
+  if (p.t.profile) {
+    main.innerHTML = `
+      <div class="page-head"><a class="icon-btn" href="#/" aria-label="回首页">${ICON.back}</a><h1>朋友的结果</h1></div>
+      <section class="result pt cat-${p.t.cat}">
+        ${p.n ? `<p class="res-from">${h(p.n)} 的${h(p.t.name)}</p>` : ""}
+        <span class="muted small">${h(p.t.name)}${p.d ? " · " + h(fmtDate(p.d)) : ""}</span>
+        <div class="res-value">${h(p.t.fmt(p.v))}</div>
+        <p class="res-desc">这是 TA 的类型。想看自己的？点下面的按钮测一次。</p>
+      </section>
+      <div class="actions"><a class="btn primary" href="#/t/${p.t.id}">${ICON.play}我也来测</a><a class="btn" href="#/">看看其他测试</a></div>`;
+    return;
+  }
   const mine = bestOf(p.t, recordsOf(p.t.id));
   let note = `<p class="res-note">你还没测过，来比一比？</p>`;
   if (mine) {
@@ -370,11 +424,33 @@ function chartHTML(t, recs) {
       ${pts.map((r, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(r.v).toFixed(1)}" r="3"/>`).join("")}
     </svg><p class="muted small chart-cap">最近 ${pts.length} 次 · 越往上越好</p>`;
 }
+// 记录页的四维对比条：实心 = 这次，空心 = 上次
+function ptDimsBars(cur, prevOk) {
+  return `<div class="pt-dims">${cur.map((p, i) => {
+    const d = PT_DIMS[i];
+    const a = Math.max(0, Math.min(100, Math.round(p)));
+    const pv = prevOk && Array.isArray(prevOk) && prevOk.length === 4 ? Math.max(0, Math.min(100, Math.round(prevOk[i]))) : null;
+    return `<div class="pt-dim">
+        <div class="pt-dim-top"><span class="pt-pole">${d.a} ${a}%</span><span class="pt-dim-name">${d.name}</span><span class="pt-pole right">${100 - a}% ${d.b}</span></div>
+        <div class="pt-bar"><i style="width:${a}%"></i><b></b>${pv != null ? `<em style="left:${pv}%"></em>` : ""}</div>
+      </div>`;
+  }).join("")}</div>`;
+}
 function viewHistory(tid) {
   const t = TEST[tid] || null;
   const recs = t ? recordsOf(t.id) : store.history.filter((r) => TEST[r.tid]);
   let summary = "";
-  if (t && recs.length) {
+  if (t && t.profile && recs.length) {
+    summary = `<section class="panel">
+      <div class="stats">
+        <div><span>次数</span><b>${recs.length}</b></div>
+        <div><span>上次</span><b>${h(t.fmt(recs[0].v))}</b></div>
+        <div><span>可信度</span><b>${recs[0].x && recs[0].x.trust ? recs[0].x.trust + "%" : "-"}</b></div>
+      </div>
+      ${recs[0].x && Array.isArray(recs[0].x.d) ? ptDimsBars(recs[0].x.d, recs[1] && recs[1].x && recs[1].x.d) : ""}
+      <p class="muted small chart-cap">${recs.length > 1 ? "实心是这次，空心是上次" : "再测一次就能看到变化"}</p>
+    </section>`;
+  } else if (t && recs.length) {
     const b = bestOf(t, recs), avg = recs.reduce((s, r) => s + r.v, 0) / recs.length;
     summary = `<section class="panel">
       <div class="stats">
@@ -393,11 +469,11 @@ function viewHistory(tid) {
     </div>
     ${summary}
     ${recs.length ? `<div class="list">${recs.slice(0, 300).map((r) => {
-      const x = TEST[r.tid], g = gradeOf(x, r.v);
+      const x = TEST[r.tid], g = x.profile ? null : gradeOf(x, r.v);
       return `<a class="row cat-${x.cat}" href="#/r/${encodeURIComponent(r._id)}">
         <span class="tc-icon sm">${x.icon}</span>
         <span class="row-main"><b>${h(x.name)}</b><span>${h(fmtDate(r.d))}</span></span>
-        <span class="row-val">${h(x.fmt(r.v))}</span>${badge(g, "sm")}
+        <span class="row-val">${h(x.fmt(r.v))}</span>${g ? badge(g, "sm") : ""}
       </a>`;
     }).join("")}</div>${recs.length > 300 ? `<p class="muted small center">只显示最近 300 条</p>` : ""}`
     : `<div class="empty"><p>${t ? `还没有「${h(t.name)}」的记录` : "还没有任何记录"}</p><a class="btn primary" href="#/${t ? "t/" + t.id : ""}">去测一测</a></div>`}`;

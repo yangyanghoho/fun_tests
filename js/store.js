@@ -9,7 +9,7 @@ const store = (() => {
   if (!s || typeof s !== "object") s = {};
   if (!Array.isArray(s.history)) s.history = [];
   if (!s.settings || typeof s.settings !== "object") s.settings = {};
-  s.settings = { name: "", vol: 0.7, ...s.settings };
+  s.settings = { name: "", vol: 0.7, timeTarget: 5, ...s.settings };
   return s;
 })();
 

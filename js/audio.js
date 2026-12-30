@@ -90,6 +90,27 @@ const Sound = (() => {
   // 一串音阶式的音乐和弦块（序列记忆的格子音）
   const blip = (freq) => tone(freq, 0.22, 0, { type: "triangle", gain: 0.25 });
 
+  // 节拍器：在「绝对音频时间」when（秒，ctx.currentTime 的刻度）敲一下，accent 是每小节的第一拍。
+  // 用绝对时间排好整段节拍，比 setTimeout 逐个触发准得多，不会越走越偏。
+  function click(when, accent = false) {
+    const c = ensure();
+    if (!c) return 0;
+    const t = Math.max(c.currentTime, when);
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = "square";
+    o.frequency.value = accent ? 1568 : 1047;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(accent ? 0.22 : 0.13, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0004, t + 0.045);
+    o.connect(g).connect(master);
+    o.start(t); o.stop(t + 0.06);
+    return t;
+  }
+
+  // 声音从「排进音频图」到「真的从扬声器响出来」的延迟（秒）。
+  // 跟着拍子点时要把这段延迟扣掉，否则成绩会集体偏晚十几毫秒。
+  const latency = () => (ctx ? ctx.outputLatency || ctx.baseLatency || 0 : 0);
+
   // 停止所有正在播放的声音（退出测试时）
   function hush() {
     if (!ctx) return;
@@ -102,5 +123,5 @@ const Sound = (() => {
   }
 
   const midiFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
-  return { unlock, supported, setVolume, tone, piano, noise, blip, hush, midiFreq, now: () => (ctx ? ctx.currentTime : 0) };
+  return { unlock, supported, setVolume, tone, piano, noise, blip, click, latency, hush, midiFreq, now: () => (ctx ? ctx.currentTime : 0) };
 })();

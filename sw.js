@@ -1,10 +1,11 @@
 // 更新任何文件后把 VERSION 改大，已安装的应用才会拿到新版
-const VERSION = "ceyice-v1.0.0";
+const VERSION = "ceyice-v1.2.0";
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest", "./css/style.css",
   "./js/sync.js", "./js/docsync.js", "./js/store.js", "./js/audio.js", "./js/qr.js", "./js/app.js",
   "./js/tests/core.js", "./js/tests/reaction.js", "./js/tests/pitch.js", "./js/tests/abspitch.js",
-  "./js/tests/digits.js", "./js/tests/sequence.js",
+  "./js/tests/digits.js", "./js/tests/sequence.js", "./js/tests/time.js", "./js/tests/sync.js",
+  "./js/tests/math.js", "./js/tests/personality.js",
   "./icons/icon.svg", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable.png",
 ];
 

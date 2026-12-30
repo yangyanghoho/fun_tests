@@ -11,13 +11,18 @@
 //             better=low 时 v <= lim 落在该档，better=high 时 v >= lim；最后一档 lim 填 null 兜底
 //   intro     开始前的说明（HTML 字符串数组，每条一行）
 //   time      预计用时文字；audio: true 表示需要声音
+//   profile   true 表示「档案型」测试（性格这类）：没有好坏、不算「最好成绩」，
+//             成绩 v 填 0~100 之间的一个参考分（这里用作可信度），真正的结果放在 detail 里
 //   run(stage, api)  开始测试。stage 是空容器；api.finish(v, x) 结束并保存，x 是可选的细节对象；
 //             返回一个清理函数（用户中途退出时调用）
 //   detail(x) 可选：结果页显示细节的 HTML
+//   result(v, x) 可选：结果页主体（替换默认的等级大字），给档案型测试用
 const CATS = [
   { id: "speed", name: "反应", desc: "眼和手有多快" },
   { id: "hearing", name: "听觉", desc: "耳朵能分辨多细的音高" },
   { id: "memory", name: "记忆", desc: "短时间能记住多少东西" },
+  { id: "time", name: "时间", desc: "不看表，心里那只钟准不准" },
+  { id: "self", name: "自我", desc: "你是哪一种人" },
 ];
 
 const TESTS = [];
@@ -37,6 +42,7 @@ function gradeOf(t, v) {
 // 两个成绩比较：a 比 b 好返回正数
 const cmpScore = (t, a, b) => (t.better === "low" ? b - a : a - b);
 function bestOf(t, recs) {
+  if (t.profile) return recs[0] || null; // 档案型没有「最好」，取最新一次
   let b = null;
   for (const r of recs) if (b === null || cmpScore(t, r.v, b.v) > 0) b = r;
   return b;
